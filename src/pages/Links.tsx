@@ -1,13 +1,14 @@
-import { LINKS } from '../data/links'
+import { useLinks } from '../data/links'
 import { trackOutbound } from '../lib/analytics'
 
 export default function Links() {
+  const links = useLinks()
   return (
     <main className="min-h-screen bg-black text-white p-8">
       <div className="w-fit">
         <h2 className="font-mono text-sm text-white uppercase tracking-widest mb-6">Links</h2>
         <ul className="font-mono text-sm space-y-1">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <li key={l.href}>
               <a
                 href={l.href}

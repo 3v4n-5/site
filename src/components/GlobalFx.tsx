@@ -5,7 +5,7 @@ import GlitchRain from './GlitchRain'
 import SiteTree from './SiteTree'
 import { triggerShortcut } from './NavHints'
 import { setListNavSuspended } from '../hooks/useListNav'
-import { LINKS } from '../data/links'
+import { useLinks } from '../data/links'
 import { trackOutbound } from '../lib/analytics'
 import AboutBody, { frontmatter as aboutFrontmatter } from '../../content/about-me.mdx'
 
@@ -48,6 +48,7 @@ const NAV = [
 export default function GlobalFx() {
   const navigate = useNavigate()
   const location = useLocation()
+  const links = useLinks()
   const [trigger, setTrigger] = useState(0)
   const [showMap, setShowMap] = useState(false)
   const [showTree, setShowTree] = useState(false)
@@ -274,7 +275,7 @@ export default function GlobalFx() {
           <div className="w-fit">
             <h2 className="font-mono text-sm text-white uppercase tracking-widest mb-6">Links</h2>
             <ul className="font-mono text-sm space-y-1">
-              {LINKS.map((l) => (
+              {links.map((l) => (
                 <li key={l.href}>
                   <a
                     href={l.href}

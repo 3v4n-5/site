@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { registerPlayer } from '../lib/media'
+import { useSoundCloudStatus } from '../lib/soundcloud'
 import YouTube from './YouTube'
 
 type Props = {
@@ -13,7 +14,15 @@ const SC_ORIGIN = 'https://w.soundcloud.com'
 
 // SoundCloud player with the YouTube video folded under it. It takes part in the
 // site-wide one-player rule; SoundCloud starting also folds the video away.
+// If SoundCloud reports the track missing, the video stands alone.
 export default function Release({ sc, yt, title = 'Release', vertical = false }: Props) {
+  const status = useSoundCloudStatus([sc])[sc]
+  if (status === 'missing') return <YouTube id={yt} title={`${title} on YouTube`} vertical={vertical} />
+  if (status === 'checking') return <div className="my-6 h-[300px]" />
+  return <SoundCloudRelease sc={sc} yt={yt} title={title} vertical={vertical} />
+}
+
+function SoundCloudRelease({ sc, yt, title, vertical }: Required<Props>) {
   const scRef = useRef<HTMLIFrameElement>(null)
   const [open, setOpen] = useState(false)
 
