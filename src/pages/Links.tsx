@@ -1,4 +1,5 @@
 import { LINKS } from '../data/links'
+import { trackOutbound } from '../lib/analytics'
 
 export default function Links() {
   return (
@@ -12,6 +13,7 @@ export default function Links() {
                 href={l.href}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => trackOutbound(l.label, l.href, 'links page')}
                 className="text-[var(--accent)] hover:text-white/60 transition-colors"
               >
                 {l.label}

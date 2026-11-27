@@ -6,6 +6,7 @@ import SiteTree from './SiteTree'
 import { triggerShortcut } from './NavHints'
 import { setListNavSuspended } from '../hooks/useListNav'
 import { LINKS } from '../data/links'
+import { trackOutbound } from '../lib/analytics'
 import AboutBody, { frontmatter as aboutFrontmatter } from '../../content/about-me.mdx'
 
 const ACCENTS = [
@@ -279,6 +280,7 @@ export default function GlobalFx() {
                     href={l.href}
                     target="_blank"
                     rel="noreferrer"
+                    onClick={() => trackOutbound(l.label, l.href, 'links overlay')}
                     className="text-[var(--accent)] hover:text-white/60 transition-colors"
                   >
                     {l.label}

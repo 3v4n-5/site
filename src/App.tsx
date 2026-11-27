@@ -10,6 +10,8 @@ import NotFound from './pages/NotFound'
 import Void from './pages/Void'
 import GlobalFx from './components/GlobalFx'
 import { useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
+import { trackPageview } from './lib/analytics'
 
 const STANDALONE_ROUTES = new Set(['/links'])
 
@@ -19,9 +21,19 @@ function ConditionalGlobalFx() {
   return <GlobalFx />
 }
 
+// One page view per route, including in-site navigation.
+function PageviewTracker() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    trackPageview(pathname)
+  }, [pathname])
+  return null
+}
+
 function App() {
   return (
     <BrowserRouter>
+      <PageviewTracker />
       {/* GlitchBurst distorts #page-content via Element.animate(); keep GlobalFx outside so its overlay doesn't get distorted too. */}
       <div id="page-content">
         <Routes>
