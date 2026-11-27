@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { registerPlayer } from '../lib/media'
+import YouTube from './YouTube'
 
 type Props = {
   sc: string // SoundCloud track URL
@@ -9,8 +11,8 @@ type Props = {
 
 const SC_ORIGIN = 'https://w.soundcloud.com'
 
-// SoundCloud player with the YouTube video folded under it. Only one plays:
-// opening the video pauses SoundCloud, and SoundCloud starting closes the video.
+// SoundCloud player with the YouTube video folded under it. It takes part in the
+// site-wide one-player rule; SoundCloud starting also folds the video away.
 export default function Release({ sc, yt, title = 'Release', vertical = false }: Props) {
   const scRef = useRef<HTMLIFrameElement>(null)
   const [open, setOpen] = useState(false)
@@ -19,6 +21,7 @@ export default function Release({ sc, yt, title = 'Release', vertical = false }:
     scRef.current?.contentWindow?.postMessage(JSON.stringify({ method, value }), SC_ORIGIN)
 
   useEffect(() => {
+    const reg = registerPlayer(() => post('pause'))
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== SC_ORIGIN || e.source !== scRef.current?.contentWindow) return
       let msg: { method?: string }
@@ -28,16 +31,19 @@ export default function Release({ sc, yt, title = 'Release', vertical = false }:
         return
       }
       if (msg.method === 'ready') post('addEventListener', 'play')
-      if (msg.method === 'play') setOpen(false)
+      if (msg.method === 'play') {
+        reg.started()
+        setOpen(false)
+      }
     }
     window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('message', onMessage)
+      reg.dispose()
+    }
   }, [])
 
-  const toggle = () => {
-    if (!open) post('pause')
-    setOpen(!open)
-  }
+  const toggle = () => setOpen(!open)
 
   const params = new URLSearchParams({
     url: sc,
@@ -73,17 +79,7 @@ export default function Release({ sc, yt, title = 'Release', vertical = false }:
       >
         {open ? '▾ video' : '▸ video'}
       </button>
-      {open && (
-        <div className={vertical ? 'mt-3 mx-auto w-full max-w-[360px]' : 'mt-3 w-full'}>
-          <iframe
-            title={`${title} on YouTube`}
-            src={`https://www.youtube-nocookie.com/embed/${yt}?rel=0&autoplay=1`}
-            className={`block w-full border border-white/10 bg-black ${vertical ? 'aspect-[9/16]' : 'aspect-video'}`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      )}
+      {open && <YouTube id={yt} title={`${title} on YouTube`} vertical={vertical} autoPlay spacing="mt-3" />}
     </div>
   )
 }
