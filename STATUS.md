@@ -1,7 +1,7 @@
 # Status — 2026-11-26
 
 ## Done 2026-11-26
-- Links: Instagram `___3v._`, SoundCloud `thr33v33`, YouTube `@thr33_v33`; TikTok and Ko-fi removed. `GlobalFx.tsx` reads `src/data/links.ts`.
+- Links: Instagram `___3v._`, SoundCloud `thr33v33`, YouTube `@thr33v33`; TikTok and Ko-fi removed. `GlobalFx.tsx` reads `src/data/links.ts`.
 - Powerlifting Percentiles post and `public/images/plpct/` removed.
 - `projects/visuals/void`: Void post with the test videos (YouTube channel `@thr33v33`).
 - `audio/releases`: test_001-test_006 and 1 as YouTube embeds (`src/components/YouTube.tsx`); seven_angels and drone111526 as SoundCloud with the YouTube video folded under it (`src/components/Release.tsx`; opening one pauses the other).
