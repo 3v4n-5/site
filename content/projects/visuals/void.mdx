@@ -1,0 +1,91 @@
+---
+title: Void
+updated: 2026-11-26
+---
+
+import YouTube from '../../../src/components/YouTube'
+
+Audiovisual project. Octatrack break chops become MIDI; the MIDI drives generated audio in Ableton Live and video in TouchDesigner, so sound and picture follow the same hits. Video sources are clips from [VidGen](/projects/visuals/vidgen).
+
+## Octatrack → MIDI
+
+`ot2midi.py` reads the Octatrack's project files straight off a card backup: bank files for trigs and p-locks, marker files for slice points. Layout from the ot-tools-io source, cross-checked against two other parsers; every file's checksum validates the parse.
+
+- One pattern = one clip. Each trig becomes a note on its slice (36 + slice − 1), each retrig a repeated note at the OT's retrig spacing.
+- Every parameter at every trig is written as a CC, locked or not, so each clip carries the full sound state at each hit.
+- Decoders (slice, retrig count and time, pitch, rate, length) were read off the OT display, one or more points per rule; the readings are the test assertions.
+- Checked against recordings of the OT: onsets aligned to the extracted trigs by cross-correlation. CHOP: 1320 trigs, median error 1.3 ms, 88 % within 10 ms, no drift over 230 s.
+- `mid2als.py` writes the clips and their CC envelopes into the Live set directly, since Live's own `.mid` import drops data.
+
+## Iterations
+
+### test_001
+
+`chop.py` cuts the CHOP break and its MIDI from one seeded plan into 60 s: segment length on a random walk, speed gliding tape-style across each piece (1/8–8×), reversals, no two segments reading the same source. Seed 9 kept. The MIDI follows every note to where its audio lands, retrigs included, plus CCs describing each cut (op, speed, direction, offset).
+
+FX: a rack of Pedal, Roar, Redux, Shifter, Phaser-Flanger, Chorus-Ensemble, Corpus and Hybrid Reverb, driven by the CHAOS FX Map device.
+
+<YouTube id="w2g3QcxZ1Qs" title="test_001" vertical />
+
+### test_002
+
+A 21-cut hand chop extended to 64 bars as one plan: sparse intro, six passes of the chop, an 8-bar build into a retrig roll. Later passes swap 25–85 % of beats for windows of the 48 CHOP patterns or new trigs drawn from their statistics (gaps between trigs, slices, pitch mix, retrig spacing). Every trig on a 16th.
+
+The same plan replays on other breaks: `otplay.py` models how the OT plays a sliced Flex trig (speed from RATE, granular stretch when rate and pitch disagree, length, hold), fitted against the recording. amen17 chosen. A hat part follows the render's own hat-like hits. FX map: each slice sets every target at its note-on, with a harder set inside rolls.
+
+<YouTube id="RoyafmxuDjU" title="test_002" vertical />
+
+### test_003
+
+Voice through a 17-device chain (pitch correction jumping at random every 1/16, fuzz, wavefolding, Beat Repeat, tremolo, Serum 2 FX), with T003 RNG holding random offsets on 75 parameters. The take is analysed into MIDI: onsets clustered by timbre onto 12 pads, onsets per frequency band, a transcription, and 9 CCs of level, brightness, noisiness and pan. Then chopped like test_001, anchored on nine held sections.
+
+FX: slow, high-feedback chorus into a small dark room, both driven per pad. Video: a face clip paired with a disease texture.
+
+<YouTube id="M6m6-nDsYvQ" title="test_003" vertical />
+
+### test_004
+
+A loop instrument: each note is a one-period loop of amen17 tuned to that pitch; while a note holds it jumps between 10–20 sections of the break, and a paired MIDI effect outputs the break's own MIDI for the section being read. Drift, pan and dropout controls. Under it, a noise chop of amen17 with a build line on CC.
+
+Video: every note stacks a datamosh into one of three looks, set to make the clip almost impossible to see. Clips: branching fibres and a figure at a wall machine.
+
+<YouTube id="hVmTqaShY0k" title="test_004" vertical />
+
+### test_005
+
+The Octatrack plays live and drives the video directly. Its firmware is patched to send TRIG OUT: per trig, the changed parameter CCs and a note of 36 + sample start / 2. TouchDesigner runs test_004's engine on that MIDI: track 1's notes cue and gate the clip, sample start sets the playback position, deep locks cut to a round scope or a bio clip. A tracker readout prints each trig's codes beside scopes of the OT's audio.
+
+<YouTube id="73eENYvDk4U" title="test_005" vertical />
+
+### test_006
+
+Round and bio cuts off. The picture strips down to NecroType forms on black between mirrored scopes of the OT's audio; no clips.
+
+<YouTube id="WSE4bY5udrQ" title="test_006" vertical />
+
+### ot_direct_out_1
+
+Octatrack and Digitone, recorded live. Every OT track has a role: track 4 sets the scene, cues the clip, cuts and makes NecroType forms; the others push one effect each (time machine, type placement, text, circuit bending, warp, resolution, blowout) as hit envelopes scaled by their level. Pattern changes set intensity: the breakdown and build (A01–A12) run at 0.4–0.8, and A09–A12 run bare, video and type only. When the drums stop, the clip runs on centred, its resolution falling with loudness (96 → 24 px), with type in and over it; with only the Digitone playing, each onset draws a new form on black. Loudness drives resolution (200 → 60 px), blowout, warp and clip speed.
+
+<YouTube id="WoOyjAxzuJQ" title="ot_direct_out_1" vertical />
+
+## Ableton devices
+
+Max for Live devices, each generated by a Python script from tables seeded per device, so a rebuild is reproducible.
+
+- **FX Maps** (CHAOS, T002–T005): MIDI passes through untouched; each note-on sets a group of device parameters. Most go through `live.modulate~`, which offsets a parameter from its knob as Live's own modulation does, so the knobs stay playable while it runs; a few are set outright. Harder settings inside rolls (note-ons under 40 ms apart). Everything returns to the knobs on stop.
+- **T003 RNG**: random sample-and-hold on 75 parameters of its track, each with its own hold time (1/256–1/4), no shared clock.
+- **T004 Loop + Loop MIDI**: the loop instrument and its MIDI effect, talking by name, since Live flattens MIDI channels at the track output.
+
+## TouchDesigner
+
+- **`Void.toe`**: one unit per test (`song_t002`–`song_t004`), picked by a note from Live over the IAC bus. Each unit maps notes to looks (`table_looks`) and clip pairs (`table_combos`). Renders record the picture with the sound from BlackHole.
+- **`VoidOT*.toe`**: the same engine driven by the Octatrack's TRIG OUT; a watchdog clears held notes, since TRIG OUT sends no note-offs on stop.
+- Effects degrade the image: real resolution drops, blowouts, warps, datamosh, circuit bending, time smears. `dataMosh` and `circuitBending` by MYLES, `TimeMachine`, and [NecroType](/projects/web/necrotype) as a tox.
+
+## Stack
+
+- Octatrack MKII (patched firmware for TRIG OUT and USB audio), Digitone II
+- Ableton Live 12 Suite, Max for Live, Serum 2
+- TouchDesigner
+- Python: file parsing, chop planning, audio analysis, device generation; Producer Pal and AbletonMCP to drive Live

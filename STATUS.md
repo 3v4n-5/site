@@ -1,4 +1,14 @@
-# Status — 2026-09-27
+# Status — 2026-11-26
+
+## Done 2026-11-26
+- Links: Instagram `___3v._`, SoundCloud `thr33v33`, YouTube `@thr33_v33`; TikTok and Ko-fi removed. `GlobalFx.tsx` reads `src/data/links.ts`.
+- Powerlifting Percentiles post and `public/images/plpct/` removed.
+- `projects/visuals/void`: Void post with the test videos (YouTube channel `@thr33v33`).
+- `audio/releases`: test_001-test_006, ot_direct_out_1, seven_angels as YouTube embeds (`src/components/YouTube.tsx`).
+- About: MSc, Nathoo Group work, TA, Delve as past; GitHub `3v4n-5`. NecroType and Dotfiles links moved to `3v4n-5`. Imgen "Next steps" points to VidGen.
+
+## Open (2026-11-26)
+- `projects/systems/mac-dotfiles.mdx` written, not committed: needs `public/images/mac-dotfiles/tiled.png`.
 
 ## Done (live on 3v4n.netlify.app, site `041c7ef`)
 - Removed BROKE.001/002 posts and the dead `soundcloud.com/sys_ex` link (`links.ts`, `GlobalFx.tsx`).
@@ -8,8 +18,6 @@
 
 ## Open
 - Second VidGen video: add when finished.
-- `imgen.mdx` "Next steps" still says video is next; could link `vidgen`.
-- `about-me.mdx` links `github.com/n4m3name` (404; account is now `3v4n-5`). `necrotype.mdx` and `dotfiles.mdx` use the same name; those redirect.
 - usage-ring post: add a menu-bar screenshot.
 - Uncommitted, not from this session: `content/research/statistics/ahabs-harpoon.mdx`, `public/images/eJAB/flow_chart.svg`, `public/images/eJAB/flow_chart.dot`.
 - The Air: `cd ~/Notes && rm -rf Projects/usage-ring/.build && git submodule update --init Projects/usage-ring && dev-sync pull Projects/Site`
