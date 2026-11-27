@@ -4,7 +4,7 @@
 - Links: Instagram `___3v._`, SoundCloud `thr33v33`, YouTube `@thr33_v33`; TikTok and Ko-fi removed. `GlobalFx.tsx` reads `src/data/links.ts`.
 - Powerlifting Percentiles post and `public/images/plpct/` removed.
 - `projects/visuals/void`: Void post with the test videos (YouTube channel `@thr33v33`).
-- `audio/releases`: test_001-test_006, ot_direct_out_1, seven_angels as YouTube embeds (`src/components/YouTube.tsx`).
+- `audio/releases`: test_001-test_006 and ot_direct_out_1 as YouTube embeds (`src/components/YouTube.tsx`); seven_angels and drone111526 as SoundCloud with the YouTube video folded under it (`src/components/Release.tsx`; opening one pauses the other).
 - About: MSc, Nathoo Group work, TA, Delve as past; GitHub `3v4n-5`. NecroType and Dotfiles links moved to `3v4n-5`. Imgen "Next steps" points to VidGen.
 
 ## Open (2026-11-26)
