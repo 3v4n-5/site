@@ -5,6 +5,7 @@ import GlitchRain from './GlitchRain'
 import SiteTree from './SiteTree'
 import { triggerShortcut } from './NavHints'
 import { setListNavSuspended } from '../hooks/useListNav'
+import { LINKS } from '../data/links'
 import AboutBody, { frontmatter as aboutFrontmatter } from '../../content/about-me.mdx'
 
 const ACCENTS = [
@@ -35,14 +36,6 @@ const COMMANDS = [
   ['m', 'music'],
   ['w', 'writing'],
   ['g', 'glitch burst'],
-]
-
-const LINKS: { href: string; label: string }[] = [
-  { href: 'https://www.instagram.com/_sys.ex__/', label: 'instagram.com/_sys.ex__' },
-  { href: 'https://www.tiktok.com/@sys.ex', label: 'tiktok.com/@sys.ex' },
-  { href: 'https://www.youtube.com/@_sysex', label: 'youtube.com/@_sysex' },
-  { href: 'https://3v4n.netlify.app', label: '3v4n.netlify.app' },
-  { href: 'https://ko-fi.com/sysex', label: 'ko-fi.com/sysex' },
 ]
 
 const NAV = [

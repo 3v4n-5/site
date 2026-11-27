@@ -1,9 +1,8 @@
 export type LinkItem = { href: string; label: string }
 
 export const LINKS: LinkItem[] = [
-  { href: 'https://www.instagram.com/_sys.ex__/', label: 'instagram.com/_sys.ex__' },
-  { href: 'https://www.tiktok.com/@sys.ex', label: 'tiktok.com/@sys.ex' },
-  { href: 'https://www.youtube.com/@_sysex', label: 'youtube.com/@_sysex' },
+  { href: 'https://www.instagram.com/___3v._/', label: 'instagram.com/___3v._' },
+  { href: 'https://soundcloud.com/thr33v33', label: 'soundcloud.com/thr33v33' },
+  { href: 'https://www.youtube.com/@thr33_v33', label: 'youtube.com/@thr33_v33' },
   { href: 'https://3v4n.netlify.app', label: '3v4n.netlify.app' },
-  { href: 'https://ko-fi.com/sysex', label: 'ko-fi.com/sysex' },
 ]
