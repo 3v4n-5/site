@@ -1,6 +1,6 @@
 ---
 title: Ahab's Harpoon
-updated: 2026-06-02
+updated: 2026-12-06
 ---
 
 export const Result = ({ corpus, tp, fn, fp, tn, cstar, sens, spec, prec, f1 }) => {
@@ -56,209 +56,182 @@ export const Rule = () => (
 )
 
 <p style={{ fontSize: '1.05rem', color: 'rgba(255,255,255,0.8)' }}>
-  <strong>Calibrated Irreplicability Detection with Approximate Objective Bayes Factors.</strong>
+  <strong>Predicting Non-Replication with Generalized Approximate Objective Bayes Factors.</strong>
 </p>
 
 <p style={{ color: 'rgba(255,255,255,0.8)', fontStyle: 'italic' }}>
-  E. Strasdin, F. S. Nathoo, P. Velidi, Z. Wei<br />
+  E. Strasdin, P. Velidi, Z. Wei, F. S. Nathoo<br />
   Department of Mathematics and Statistics, University of Victoria
 </p>
 
-Replicability is under sustained scrutiny: only 11% of landmark preclinical cancer findings replicate, and roughly 90% of drug-development trials fail for lack of efficacy. We ask a concrete question: given a corpus of historical results, each reporting a $p$-value $p$, sample size $n$, and test dimension $q$, can we flag the subset of significant findings that will fail to replicate?
+Poster, Bayesian Methods for the Social Sciences III, University College Dublin, December 2026.
 
-<Fig src="/images/eJAB/flow_chart.svg" alt="Pipeline: corpus to eJAB to contradiction check to flag or pass" />
-
-<Rule />
-
-## 1. Theory
-
-### The eJAB approximation to the Bayes factor
-
-Velidi et al. (2025) give a generalized Jeffreys's approximate objective Bayes factor in closed form, needing only $(p, n, q)$:
-
-$$
-\mathrm{eJAB}_{01}(p,n,q) = \sqrt{n}\,\exp\!\left\{ -\tfrac{1}{2}\,\frac{n^{1/q}-1}{n^{1/q}}\,Q_{\chi^{2}_{q}}(1-p) \right\},
-$$
-
-with $Q_{\chi^2_q}$ the chi-squared quantile function. It is a closed-form approximation, in $(p, n, q)$ alone, to the Bayes factor for $\mathcal{H}_0$ against $\mathcal{H}_1$ under a unit-information prior: no priors to elicit, no numerical integration, no MCMC. $\mathrm{eJAB}_{01} > 1$ is Bayesian support for the null. Corpus-scale screening of historical $p$-values is feasible precisely because the approximation is this cheap.
-
-A **Bayes/NHST contradiction** is a result significant at level $\alpha$ ($p \leq \alpha$) that nonetheless earns Bayesian support for the null ($\mathrm{eJAB}_{01} > C$). We call them candidates for non-replication. Velidi et al. fix $C = 1$; this choice is not optimal, so we treat $C$ as a tunable parameter and *calibrate $\hat C^{*}$ from the corpus itself*.
-
-### Derivation 1: the contradiction cutoff
-
-The eJAB map is strictly monotone in $p$, so the contradiction condition inverts to a lower $p$-value cutoff dependent on sample size $n$ and test dimension $q$. Abbreviate:
-
-$$
-g(n,q,C) = \frac{2\,n^{1/q}}{n^{1/q}-1}\,\log\frac{\sqrt n}{C}.
-$$
-
-Taking logarithms of $\mathrm{eJAB}_{01} > C$, then applying the chi-squared CDF $F_{\chi^2_q}$:
-
-$$
-\mathrm{eJAB}_{01} > C \;\Longleftrightarrow\; Q_{\chi^2_q}(1-p) < g(n,q,C) \;\Longleftrightarrow\; p > 1 - F_{\chi^2_q}\!\big(g(n,q,C)\big).
-$$
-
-Defining $f(n,q,C) = 1 - F_{\chi^2_q}(g)$, a result is a contradiction **iff** $p \in (f, \alpha]$: the threshold $C$ acts as a per-test lower $p$-value cutoff $f$. Crucially, $g$ (and hence $f$) depends on both $n$ and $q$, so a single $C$ induces a *different* $p$-value cutoff for every test in the corpus.
-
-### Derivation 2: calibrating Ĉ*
-
-> **Key assumption (left-tail uniformity).** A true-null $p$-value, conditioned on $p \leq u_p$, is uniform: $\;p \mid p \leq u_p, \mathcal{H}_0 \sim \mathrm{Unif}(0, u_p)$.
-
-A true-null window study is then significant at level $\alpha$ with probability exactly $\alpha / u_p$. The empirical contradiction rate
-
-$$
-\hat{\mathbb{P}}(\alpha, C) = \frac{1}{N}\!\!\sum_{i:\,p_i \leq u_p}\!\! \mathbf{1}\!\left[p_i \leq \alpha,\ \mathrm{eJAB}_{01,i} > C\right]
-$$
-
-is a step function in $\alpha$. We pick $\hat C^{*}$ so it tracks the target $\alpha / u_p$ in integrated squared error:
-
-$$
-\hat C^{*} = \operatorname*{arg\,min}_{C \geq 0} \int_0^{u_p}\!\big(\hat{\mathbb{P}}(\alpha, C) - \alpha/u_p\big)^2 \, d\alpha.
-$$
-
-Since $\hat{\mathbb{P}}$ is piecewise constant, the integral collapses to a finite, closed-form sum over ordered $p$-values $p_{(1)} < \dots < p_{(J)}$ (with $p_{(J+1)} = u_p$):
-
-$$
-\sum_{j=1}^{J}(p_{(j+1)} - p_{(j)})\,\hat{\mathbb{P}}(p_{(j)}, C)^2 - \frac{1}{u_p N}\sum_{j=1}^{J}\xi_j^{C}\big(u_p^2 - p_{(j)}^2\big) + \frac{u_p}{3},
-$$
-
-where $\xi_j^{C}$ counts window results at $p_{(j)}$ with $\mathrm{eJAB}_{01} > C$; the minimiser is found by grid search on $C \in [0, 3]$.
-
-> **Detection rule.** Flag study $i$ as likely not to replicate if $\;p_i \leq \alpha\;$ and $\;\mathrm{eJAB}_{01,i} > \hat C^{*}$.
-
-<Fig src="/images/eJAB/rpp_calibration.svg" alt="RPP calibration curve" caption="Derivation 2 in practice: on the RPP corpus the empirical contradiction rate at Ĉ* (solid) tracks the calibration target α/uₚ (dashed)." />
-
-### Diagnostics
-
-After flagging we check whether the flagged set behaves as a genuine collection of non-replications should. By Derivation 1 each candidate sits in $p_i \in (f_i, \alpha]$; under left-tail uniformity, conditioning on $\mathcal{H}_0$ gives $p_i \mid \mathcal{H}_0, p_i \in (f_i, \alpha] \sim \mathrm{Unif}(f_i, \alpha]$. Affinely rescale to the unit interval, then push through the standard-normal quantile $\Phi^{-1}$:
-
-$$
-U_i = \frac{p_i - f_i}{\alpha - f_i} \sim \mathrm{Unif}(0,1), \qquad Z_i = \Phi^{-1}(U_i) \sim N(0,1).
-$$
-
-The $Z$ scale reads directly: the normal QQ-plot is a straight line, and an index plot of $Z_i$ carries flat $\pm 2$ bands. Candidates with $|Z_i| > 2$ are flagged for review as unlikely to be true non-replications, and may be false positives.
+<Fig src="/images/eJAB/flow_chart_poster.svg" alt="Pipeline: corpus of published results to eJAB to the Bayes/NHST contradiction check, then flag or pass" />
 
 <Rule />
 
-## 2. Implementation
+## The problem
 
-The method ships as two tools: an **R package** for scripted workflows and a **JASP module** for point-and-click use. Both take one row per hypothesis test (columns $p$, $n$, $q$, study ID) and share the defaults $\alpha = 0.05$, $u_p = 0.10$.
+### 1. The replication crisis
 
-### R package: `ejabT1E`
+Of 100 psychology studies repeated with new data, 97% of the originals were significant and 36% of the replications (Open Science Collaboration, 2015).
 
-A small set of base-R functions (only `stats` imported) implementing the calibrated detector and its diagnostics. The high-level entry point `ejab_pipeline()` returns $\hat C^{*}$, the objective value, the candidate rows, the diagnostic $U_i$ values, and all $\mathrm{eJAB}_{01}$ values.
+Significant results that failed to replicate, in the four replication projects we analyse:
 
-- `ejab01(p, n, q)` — the $\mathrm{eJAB}_{01}$ Bayes factor.
-- `estimate_Cstar(p, ejab, up)` — grid search for $\hat C^{*}$.
-- `detect_type1(p, ejab, alpha, Cstar)` — flag candidates.
-- `diagnostic_U(p, n, q, alpha, Cstar)` — the QQ / $Z$ diagnostics.
-- `ejab_pipeline(df, up, alpha)` — the full pipeline.
+- Psychology: 62%
+- Cancer biology: 47%
+- Economics: 38%
+- Social sciences: 37%
+
+The American Statistical Association: no conclusions from a cutoff alone (2016); keep $p$, drop "statistically significant" (2019).
+
+**Goal:** flag the significant results that will not replicate, using only each result's $p$-value $p$, sample size $n$ and number of parameters tested $q$.
+
+<Rule />
+
+## The method
+
+### 2. A Bayes factor from $(p, n, q)$
+
+Velidi et al. (2025) give a generalized Jeffreys's approximate objective Bayes factor in closed form:
+
+$$
+\mathrm{eJAB}_{01}(p, n, q) = \sqrt{n} \exp\left\{ -\frac{1}{2} \frac{n^{1/q}-1}{n^{1/q}} Q_{\chi^2_q}(1-p) \right\}
+$$
+
+with $Q_{\chi^2_q}$ the chi-squared quantile function. It approximates the Bayes factor for $\mathcal{H}_0$ against $\mathcal{H}_1$ under a unit-information prior: no priors to elicit, no numerical integration, no MCMC. $\mathrm{eJAB}_{01} > 1$ is Bayesian support for the null.
+
+### 3. Bayes/NHST contradictions
+
+A result significant at level $\alpha$ ($p \le \alpha$) that nonetheless earns Bayesian support for the null ($\mathrm{eJAB}_{01} > C$) is a candidate for non-replication. Velidi et al. fix $C = 1$. The threshold $C$ arises from a loss function: the 0–1 loss gives $C = 1$. Rather than specify the loss, we calibrate $\hat C^{*}$ from the corpus itself.
+
+### 4. Calibrating $\hat C^{*}$
+
+> **Assumption (left-tail uniformity).** A true-null $p$-value, conditioned on $p \le u_p$, is uniform: $p \mid p \le u_p, \mathcal{H}_0 \sim \mathrm{Unif}(0, u_p)$
+
+A true null in the window is then significant at level $\alpha$ with probability $\alpha / u_p$. The empirical contradiction rate among the $N$ window studies is
+
+$$
+\hat{\mathbb{P}}(\alpha, C) = \frac{1}{N} \sum_{i : p_i \le u_p} \mathbf{1}\left[ p_i \le \alpha \text{ and } \mathrm{eJAB}_{01,i} > C \right]
+$$
+
+and we choose $C$ so that it tracks the target over the window:
+
+$$
+\hat C^{*} = \operatorname*{arg\,min}_{C \ge 0} \int_0^{u_p} \left( \hat{\mathbb{P}}(\alpha, C) - \frac{\alpha}{u_p} \right)^2 d\alpha
+$$
+
+The integral has a closed form; $\hat C^{*}$ is found by grid search on $C \in [0, 3]$.
+
+> **Detection rule.** Flag study $i$ if $p_i \le \alpha$ and $\mathrm{eJAB}_{01,i} > \hat C^{*}$.
+
+### 5. One threshold, a cutoff for each study
+
+The eJAB map is strictly monotone in $p$, so the contradiction condition inverts to a lower $p$-value cutoff:
+
+$$
+g_i = \frac{2 n_i^{1/q_i}}{n_i^{1/q_i}-1} \log \frac{\sqrt{n_i}}{\hat C^{*}} \qquad f_i = 1 - F_{\chi^2_{q_i}}(g_i)
+$$
+
+$$
+\mathrm{eJAB}_{01,i} > \hat C^{*} \iff p_i > f_i
+$$
+
+A candidate is a study with $p_i \in (f_i, \alpha]$. Because $f_i$ depends on $n_i$ and $q_i$, one calibrated threshold gives a different $p$-value cutoff for every study.
+
+### 6. Diagnostics
+
+Under the assumption a true type I error is uniform on its candidate interval. Rescale and transform:
+
+$$
+U_i = \frac{p_i - f_i}{\alpha - f_i} \sim \mathrm{Unif}(0, 1) \qquad Z_i = \Phi^{-1}(U_i) \sim N(0, 1)
+$$
+
+A straight normal QQ plot and an index plot within $\pm 2$ support the assumption. A calibration plot checks the contradiction rate against $\alpha / u_p$ over the window.
+
+<Fig src="/images/eJAB/rpp_diagnostic.png" alt="RPP diagnostics: calibration curve, Z QQ plot and index plot" caption="Diagnostics on the 94 RPP studies at Ĉ* = 0.0452: calibration curve (left), Z QQ plot (centre), index plot (right). Candidates with |Z| > 2 in red." />
+
+<Rule />
+
+## Results
+
+### 7. Simulation studies
+
+Seven parametric tests from Velidi et al. (2025): two-sample $t$, linear and logistic regression, one-way and repeated-measures ANOVA, chi-squared independence and Cox regression. Each on five sample sizes and eight effect sizes, 280 design cells in all, with 500 repetitions of 500 tests per cell and a true-null proportion of 0.75.
+
+The calibrated rule had high sensitivity (mean about 0.97 across cells) and modest specificity (mean about 0.22, increasing with $n$ and effect size).
+
+<Fig src="/images/eJAB/roc_ttest.png" alt="ROC curves for the two-sample t-test simulation" caption="ROC curves for the two-sample t-test. Stars: median Ĉ*; circles: C = 1." />
+
+### 8. Four replication corpora
+
+Scored on the significant results ($\alpha = 0.05$), with "did not replicate" as the positive class. In the matrices, **red cells are errors**.
+
+**RPP, Reproducibility Project: Psychology** (Open Science Collaboration, 2015): 94 studies; 87 significant, 54 of those failed to replicate.
+
+<Result corpus="RPP" tp={43} fn={11} fp={13} tn={20} cstar="0.045" sens="0.796" spec="0.606" prec="0.768" f1="0.782" />
+
+**RPCB, Reproducibility Project: Cancer Biology** (Errington et al., 2014): 112 effects; 95 significant, 45 of those failed to replicate.
+
+<Result corpus="RPCB" tp={37} fn={8} fp={22} tn={28} cstar="0.015" sens="0.822" spec="0.560" prec="0.627" f1="0.712" />
+
+**EERP, Experimental Economics Replication Project** (Camerer et al., 2016): 18 experiments; 16 significant, 6 of those failed to replicate.
+
+<Result corpus="EERP" tp={6} fn={0} fp={4} tn={6} cstar="0.060" sens="1.000" spec="0.600" prec="0.600" f1="0.750" />
+
+**SCORE, social and behavioural sciences** (Tyner et al., 2026; OSF `g5sny`): 287 claims; 275 significant, 101 of those failed to replicate. A claim counts as replicated when at least one of its replications reached significance.
+
+<Result corpus="SCORE" tp={75} fn={26} fp={92} tn={82} cstar="0.075" sens="0.743" spec="0.471" prec="0.449" f1="0.560" />
+
+Precision exceeds the base rate of failure among significant results in all four corpora (0.621, 0.474, 0.375 and 0.367). Replication failure is an imperfect proxy for a false positive.
+
+### 9. Against a fixed cutoff
+
+Benjamin et al. (2018) propose $p < 0.005$ for new discoveries. Read as a rule, results with $p \in (0.005, 0.05]$ are expected not to replicate.
+
+- RPP: F1 **0.782** calibrated, 0.660 for $p > 0.005$
+- RPCB: **0.712** against 0.575
+- EERP: **0.750** against 0.667
+- SCORE: **0.560** against 0.469
+
+The calibrated rule has the higher F1 on all four corpora, driven by higher sensitivity; the fixed rule flags fewer results.
+
+<Rule />
+
+## Use it
+
+### 10. Software
+
+R package [`ejabT1E`](https://github.com/nathoogroup/ejabT1E) and JASP module [AhabsHarpoon](https://github.com/nathoogroup/jaspAhabsHarpoon). Input: one row per test with $p$, $n$, $q$. Output: $\hat C^{*}$, the flagged results and the diagnostic plots.
 
 ```r
 library(ejabT1E)
 res <- ejab_pipeline(df, up = 0.10, alpha = 0.05)
 res$Cstar       # calibrated threshold
-res$candidates  # flagged non-replications
+res$candidates  # flagged results
 ```
 
-Lower-level functions compose the steps explicitly and reproduce the pipeline output exactly; $\hat C^{*}$ is obtained by closed-form evaluation of the objective from Derivation 2.
-
-### JASP module: Ahab's Harpoon
-
-[JASP](https://jasp-stats.org) is a free, open-source point-and-click statistics platform widely used in psychology. The **Ahab's Harpoon** module exposes the full detector as a single *eJAB Analysis*: assign the $p$, $n$, $q$, and study-ID columns, set $\alpha$ and $u_p$, and the module produces
-
-- a **summary table** ($\hat C^{*}$, objective value, candidates flagged, valid rows) and a **candidates table** ($\mathrm{eJAB}_{01}$ for each flagged result);
-- a **calibration plot**: contradiction rate against $\alpha$ versus the target $\alpha / u_p$;
-- the two **$Z$-diagnostic plots**: a normal QQ-plot of $Z$ and an index plot of $Z$ with $\pm 2$ bands.
-
-The RPP and RPCB datasets ship bundled as worked examples.
-
-### Z diagnostic output (RPP corpus)
-
-The two diagnostic plots produced by the pipeline on the audited RPP corpus. Under $Z \sim N(0,1)$ the QQ-plot is straight and the index plot stays within $\pm 2$.
-
-<Fig src="/images/eJAB/z_qqnorm.svg" alt="Z-diagnostic normal QQ-plot" caption="QQ-plot: straight under Z ~ N(0,1). Red = did not replicate, white = replicated." />
-
-<Fig src="/images/eJAB/z_index.svg" alt="Z-diagnostic index plot with ±2 bands" caption="Index plot with ±2 bands; candidates outside the bands are flagged for review." />
+<Fig src="/images/eJAB/jasp_interface.png" alt="The JASP eJAB Analysis pane" caption="The JASP eJAB Analysis pane on the 133-study RPP example." />
 
 <Rule />
 
-## 3. Simulation studies
+## Acknowledgements
 
-We validate the calibrated detector on synthetic corpora where the null/non-null label of each test is known. For a target true-null proportion $\pi_0$ and effect-size distribution on the non-nulls, we draw $(p_i, n_i, q_i)$ jointly, compute $\hat C^{*}$ on the simulated corpus, and score the flagging rule against ground truth. We sweep $\pi_0$, the effect-size scale, and $(n, q)$ ranges across replicates.
-
-<Fig src="/images/eJAB/poster_sim_ttest.svg" alt="ROC curves and AUC distributions for the t-test simulation" caption="ROC curves (top) and AUC distributions (bottom) for the t-test simulation, across Cohen's d ∈ {0.2, 0.5, 0.8} and n ∈ {15, 30, 50, 100, 200}. Stars mark the estimated Ĉ* operating point; circles mark the Velidi-et-al. default C = 1." />
-
-<Rule />
-
-## 4. Application
-
-As a test bed we use three large replication corpora, spanning psychology (RPP), preclinical cancer biology (RPCB), and the social and behavioural sciences (SCORE / DARPA). Each pairs original findings with independent replication outcomes, so the method can be scored against ground truth via confusion matrices. The decision rule is the *locked default*, not retuned per corpus; metrics use the significant subset ($p < \alpha$), with "did not replicate" as the positive class. In the matrices below, **red cells are errors** and light cells are correct decisions.
-
-### RPP — Reproducibility Project: Psychology
-
-Open Science Collaboration (2015): 94 audited studies with usable $(p, n, q)$ and a replication outcome; 87 significant, 54 of those failed to replicate.
-
-<Result corpus="RPP" tp={43} fn={11} fp={13} tn={20} cstar="0.045" sens="0.796" spec="0.606" prec="0.768" f1="0.782" />
-
-### RPCB — Reproducibility Project: Cancer Biology
-
-Errington et al. (2021): 132 preclinical cancer-biology effects with usable $(p, n, q)$ and outcome; 113 significant, 52 failed to replicate.
-
-<Result corpus="RPCB" tp={39} fn={13} fp={24} tn={37} cstar="0.015" sens="0.750" spec="0.607" prec="0.619" f1="0.678" />
-
-### SCORE — Social and Behavioural Sciences
-
-SCORE replication corpus (OSF `g5sny`): 287 claims, 255 significant. Locked specification: analyst replication call, any-TRUE aggregation.
-
-<Result corpus="SCORE" tp={93} fn={53} fp={56} tn={53} cstar="0.196" sens="0.637" spec="0.486" prec="0.624" f1="0.631" />
-
-A sensitivity analysis over 12 ground-truth measures × 4 aggregation rules gives F1 in $0.32$–$0.72$ (median $0.55$); the locked specification sits at the 77th percentile of that range.
-
-### Data-driven versus fixed threshold
-
-Benjamin et al. (2018), among others, propose lowering the significance threshold to $0.005$: under the lower $\alpha$ threshold we will have fewer type I errors, and therefore results that survive the lower threshold are better candidates for studies that will replicate. We compare Ahab's Harpoon and $p > 0.005$ head-to-head on the audited corpora.
-
-<table style={{ borderCollapse: 'collapse', margin: '1.5rem 0', width: 'auto' }}>
-  <thead>
-    <tr>
-      <th style={{ border: 'none', padding: '0.45rem 2rem 0.45rem 0', textAlign: 'left', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: '0.8rem', borderBottom: '1px solid rgba(255,255,255,0.25)' }}>F1</th>
-      <th style={{ border: 'none', padding: '0.45rem 2rem', textAlign: 'right', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: '0.8rem', borderBottom: '1px solid rgba(255,255,255,0.25)' }}>Ahab's</th>
-      <th style={{ border: 'none', padding: '0.45rem 0 0.45rem 2rem', textAlign: 'right', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: '0.8rem', borderBottom: '1px solid rgba(255,255,255,0.25)' }}>p &gt; .005</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td style={{ border: 'none', padding: '0.45rem 2rem 0.45rem 0', color: 'rgba(255,255,255,0.85)' }}>RPP</td>
-      <td style={{ border: 'none', padding: '0.45rem 2rem', textAlign: 'right', color: '#fff', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>0.782</td>
-      <td style={{ border: 'none', padding: '0.45rem 0 0.45rem 2rem', textAlign: 'right', color: 'rgba(255,255,255,0.65)', fontVariantNumeric: 'tabular-nums' }}>0.660</td>
-    </tr>
-    <tr>
-      <td style={{ border: 'none', padding: '0.45rem 2rem 0.45rem 0', color: 'rgba(255,255,255,0.85)' }}>RPCB</td>
-      <td style={{ border: 'none', padding: '0.45rem 2rem', textAlign: 'right', color: '#fff', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>0.678</td>
-      <td style={{ border: 'none', padding: '0.45rem 0 0.45rem 2rem', textAlign: 'right', color: 'rgba(255,255,255,0.65)', fontVariantNumeric: 'tabular-nums' }}>0.539</td>
-    </tr>
-  </tbody>
-</table>
-
-A data-adaptive $\hat C^{*}$ varies with the corpus where one universal $p$-value boundary cannot, and yields higher F1 on both audited corpora, driven mainly by higher sensitivity.
-
-<Rule />
-
-## Funding & acknowledgements
-
-Travel support provided by the UVic Department of Mathematics and Statistics (Chair's office) and the UVic Statistical Consulting Centre. Computing resources provided by the Digital Research Alliance of Canada (DRAC); we thank Sarah Huber for technical support.
+Computing resources provided by the Digital Research Alliance of Canada; we thank Sarah Huber for technical support.
 
 <Rule />
 
 ## References
 
-1. Velidi P, Wei Z, et al. Generalized Jeffreys's approximate objective Bayes factor. *arXiv*:2510.10358 (2025).
-2. Strasdin E, Velidi P, Wei Z, Nathoo FS. Ahab's Harpoon: Predicting Irreplicability with Generalized Approximate Objective Bayes Factors. *Manuscript in preparation* (2026).
-3. Open Science Collaboration. Estimating the reproducibility of psychological science. *Science* 349:aac4716 (2015).
-4. Errington TM, et al. Investigating the replicability of preclinical cancer biology. *eLife* 10:e71601 (2021).
-5. Benjamin DJ, et al. Redefine statistical significance. *Nat. Hum. Behav.* 2:6–10 (2018).
-6. Tyner AH, et al. Investigating the replicability of the social and behavioural sciences. *Nature* 652:143 (2025). SCORE corpus, OSF `osf.io/g5sny`.
+1. Benjamin DJ, et al. Redefine statistical significance. *Nat. Hum. Behav.* 2:6–10 (2018).
+2. Camerer CF, et al. Evaluating replicability of laboratory experiments in economics. *Science* 351:1433–1436 (2016).
+3. Errington TM, et al. An open investigation of the reproducibility of cancer biology research. *eLife* 3 (2014).
+4. Open Science Collaboration. Estimating the reproducibility of psychological science. *Science* 349:aac4716 (2015).
+5. Strasdin E, Velidi P, Wei Z, Nathoo FS. Ahab's Harpoon: Predicting Type I Errors with Generalized Approximate Objective Bayes Factors. *Manuscript in preparation* (2026).
+6. Tyner AH, et al. Investigating the replicability of the social and behavioural sciences. *Nature* 652:143–150 (2026).
+7. Velidi P, et al. Generalized Jeffreys's approximate objective Bayes factor. arXiv:2510.10358 (2025).
+8. Wasserstein RL, Lazar NA. The ASA statement on $p$-values. *Am. Stat.* 70:129–133 (2016).
+9. Wasserstein RL, Schirm AL, Lazar NA. Moving to a world beyond "$p < 0.05$". *Am. Stat.* 73(sup1):1–19 (2019).
 
 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.4rem', margin: '4.5rem 0 1rem' }}>
   <img src="/images/eJAB/uvic_logo.svg" alt="University of Victoria" style={{ height: '2.6rem' }} />
