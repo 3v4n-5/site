@@ -1,6 +1,6 @@
 ---
 title: usage-ring
-updated: 2026-09-27
+updated: 2026-12-18
 ---
 
 Claude plan usage as two rings in the macOS menu bar. Outer ring: the 5-hour window. Inner ring: the weekly limit. Click for exact percentages and reset times.
@@ -22,6 +22,10 @@ Event-driven, no polling loop:
 
 A failed refresh keeps the last good rings and says why in the menu.
 
+## Notifications
+
+One alert as either limit reaches 25, 50, 75 and 90%, starting over after each reset. A jump over several thresholds is one alert. Runs as an app bundle, because macOS only takes notifications from one.
+
 ## Icon
 
 Drawn in code as a template image, so the menu bar tints it for light and dark: faint track, solid fill, clockwise from twelve o'clock.
@@ -29,7 +33,7 @@ Drawn in code as a template image, so the menu bar tints it for light and dark: 
 ## Stack
 
 - Swift 5.9, AppKit, one file, no dependencies
-- Swift Package Manager; `build.sh` installs the binary to `~/.local/bin` and runs it as a launchd agent
+- Swift Package Manager; `build.sh` installs `~/Applications/usage-ring.app` and runs it as a launchd agent
 - macOS 14+
 
 ## Install
