@@ -1,0 +1,212 @@
+---
+title: Generative Samples
+updated: 2026-12-20
+---
+
+import Clips from '../../../src/components/Clips'
+import firstTest from '../../../src/data/generativeSamples.json'
+
+This project trains a generative audio model from scratch on a personal sample library, for experimental sound design. The model takes no prompt or labels. It generates a random sound, and the only setting is the length.
+
+This post describes the first version of the design and the research behind each decision. It will be updated as the project continues. The design decisions were made by the author, and Claude Code was used for the research, tests and code. Sources are linked where they are used and listed at the end.
+
+## The idea
+
+The library has about 15,000 samples. Most are drums and breaks. The rest include bass, synths, vocals and found audio.
+
+The model is designed to learn the distribution of the sounds in the library. New sounds come from sampling that distribution rather than copying training sounds. The model is trained on every type of sound together, without labels, so a generated sound may combine features of several types.
+
+The design has three requirements:
+
+- Features of the output should come from the training sounds, not from faults in the network.
+- The output should not copy the training sounds.
+- The output should be about as varied as the training sounds.
+
+## Model family
+
+Diffusion models have been the most common method for generating sound effects since about 2022, according to a [review of 139 papers](https://vbn.aau.dk/ws/files/818061358/Neural_Audio_Synthesis_for_Sound_Effects_A_Scope_Review.pdf). Flow matching has been used in audio since about 2023.
+
+The evidence for diffusion-type models without prompts is limited to a few datasets:
+
+- On unconditional one-second spoken digits, listeners scored a diffusion model 3.39 out of 5, a GAN 2.03, an autoregressive model 1.43 and real recordings 3.72 ([DiffWave, Kong et al., 2020](https://arxiv.org/abs/2009.09761)). The test was run by the diffusion model's authors.
+- [CRASH (Rouard and Hadjeres, 2021)](https://arxiv.org/abs/2106.07431) trained a diffusion model on about 300,000 drum hits. Its output was less varied than the data.
+
+Flow matching and diffusion have been compared with the same network four times:
+
+- Speech, [Voicebox (Le et al., 2023)](https://arxiv.org/abs/2306.15687): word error after 150,000 updates was 2.1 for flow matching and 5.1 for diffusion. The comparison was run by the flow matching model's authors.
+- Music, [JASCO (Tal et al., 2024)](https://arxiv.org/abs/2406.10970): flow matching was better on all three scores.
+- Sound and music, [AudioX-Turbo (Tian et al., 2026)](https://arxiv.org/abs/2606.12555): Fréchet audio distance (FAD, lower is better) was 2.19 for flow matching and 1.97 for diffusion on sound, and 1.62 and 1.59 on music.
+- Unconditional spoken digits on complex spectrograms, [Zhu et al. (2025)](https://arxiv.org/abs/2506.08457): FID was 0.117 for flow matching and 0.106 to 0.156 for four kinds of diffusion.
+
+Flow matching was chosen because it was better or about equal in these comparisons, and it is simpler to set up. It is often said to need fewer steps, but this is not settled: [Voicebox](https://arxiv.org/abs/2306.15687) used 16 steps against 150 for a diffusion model, while in [Zhu et al.](https://arxiv.org/abs/2506.08457) flow matching was best at 64 steps and the best diffusion model at 32. Too few steps does reduce quality: [Tal et al. (2025)](https://arxiv.org/abs/2506.08570) found 10 steps clearly worse than 50 (FAD 4.16 against 0.40). No test was found of either method trained from scratch on a small, mixed sample library.
+
+## How flow matching works
+
+In training, a sound $x_0$ from the library is mixed with random noise $\varepsilon$ ([Lipman et al., 2022](https://arxiv.org/abs/2210.02747); [Liu et al., 2022](https://arxiv.org/abs/2209.03003)):
+
+$$
+x_t = (1-t) x_0 + t \varepsilon
+$$
+
+At $t=0$ the mixture is the sound, and at $t=1$ it is only noise. The derivative with respect to $t$, called the velocity, is constant:
+
+$$
+v = \varepsilon - x_0
+$$
+
+The network takes $x_t$ and $t$ as input and predicts $v$. The prediction is $\hat v_t(x_t)$, and training minimizes the mean squared error:
+
+$$
+\mathbb{E} \left\| \hat v_t(x_t) - (\varepsilon - x_0) \right\|^2
+$$
+
+To generate a sound, the model starts from new noise at $t=1$ and follows the predicted velocity to $t=0$ in small steps. The size of the starting noise sets the length.
+
+The network predicts the velocity because the three flow matching models found that work on complex spectrograms all do: [Zhu et al.](https://arxiv.org/abs/2506.08457), [UniverSR (Choi et al., 2025)](https://arxiv.org/abs/2510.00771) and [Ku et al. (2024)](https://arxiv.org/abs/2409.16117). Models that work on waveforms have reported problems with silence when predicting velocity. [Flow2GAN (Yao et al., 2025)](https://arxiv.org/abs/2512.23278) fixed them by predicting the clean sound, and [WavFlow (Zhou et al., 2026)](https://arxiv.org/abs/2605.18749) found the clean sound worked better. Predicting the clean sound is the fallback if the pilot leaves noise in silent parts.
+
+## Copying
+
+A model that fit the training objective exactly would only return training sounds. For $n$ training sounds $x_1 \dots x_n$ of the same length, the prediction with the smallest possible error is:
+
+$$
+\hat v_t(x) = \frac{1}{t} \left( x - \sum_{i=1}^{n} w_i(x) x_i \right)
+\qquad
+w_i(x) \propto \exp \left( - \frac{\| x - (1-t) x_i \|^2}{2t^2} \right)
+$$
+
+The sum is a weighted average of the training sounds, with more weight on the sounds most likely to have produced the mixture. As $t$ approaches 0, nearly all of the weight goes to one sound, so following this prediction exactly ends on a training sound. New sounds come from the network not fitting this function exactly ([Bertrand et al., 2025](https://arxiv.org/abs/2506.03719)).
+
+Most of what is known about copying comes from images. [Gu et al. (2023)](https://arxiv.org/abs/2310.02664) trained unconditional diffusion models on small image datasets:
+
+- The share of outputs that were copies was 92% with 1,000 training images, 61% with 2,000, 35% with 3,000, 17% with 4,000 and 9% with 5,000. None were found with the full dataset.
+- Making the network 2.5 times wider raised the dataset size at which copying occurs about four times. Depth had no simple effect.
+- Class labels raised copying from 9% to 23% at 5,000 images. With a different label for each image, more than 65% of outputs were copies even with the full dataset.
+- Strong weight decay prevented copying but reduced quality: with 2,000 images, FID was 14.4 without it and 51.7 at a setting of 0.05 (lower is better).
+
+[Bamberger et al. (2025)](https://arxiv.org/abs/2510.05930) found that copying starts in sparse regions of the data, and that longer training improves quality but increases copying. [Favero et al. (2025)](https://arxiv.org/abs/2505.16959) found that the training time before copying starts grows with the size of the dataset, that the error on held-out images starts to separate from the training error when copying starts, and that quality was best at about the same point.
+
+Based on these results, the design does the following:
+
+- No labels, because of the result in [Gu et al.](https://arxiv.org/abs/2310.02664)
+- A small network, because of the result on width.
+- Some files are held out, and training stops when the error on them stops decreasing, following [Favero et al.](https://arxiv.org/abs/2505.16959)
+- The 109 exact duplicates in the library are removed. The evidence for this in audio is weak: [Bralios et al. (2023)](https://arxiv.org/abs/2310.10604) and [Stable Audio Open (Evans et al., 2024b)](https://arxiv.org/abs/2407.14358) both had duplicates in their training data and found no copies of them.
+- Outputs are compared with the library. [Bralios et al.](https://arxiv.org/abs/2310.10604) found mel spectrogram similarity more reliable than learned embeddings for this, and found partial copies: nearly identical patterns inside a different sound. The closest pairs are therefore also checked by listening. [EDMSound (Zhu et al., 2023)](https://arxiv.org/abs/2311.08667) made no exact copies but matched the timbre of training sounds.
+
+Strong weight decay is not used, because of its cost to quality. Training on one fixed noisy version of each file at high noise levels ([Shah et al., 2025](https://arxiv.org/abs/2502.21278)) reduced copying at the same quality with 300 to 3,000 images; it will be added only if the pilot copies. Steering away from training sounds during generation ([Messina et al., 2025](https://arxiv.org/abs/2509.14934)) has only been shown for text-to-audio, and is not used.
+
+## Input format
+
+The model works on complex spectrograms, which store the magnitude and phase of each frequency in short overlapping windows. A complex spectrogram can be converted back to the original audio. Converting the library's files there and back gave an error of -137 dB.
+
+Other formats were ruled out for these reasons:
+
+- Mel spectrograms discard phase, so a second network has to rebuild the sound.
+- Compressed forms (latents) are lossy, and the autoencoder sets a ceiling on quality ([Evans et al., 2024a](https://arxiv.org/abs/2404.10301)).
+- Waveforms work with flow matching, but [WavFlow](https://arxiv.org/abs/2605.18749) used 5 million clips and called 500 hours too little for its task. The library has about 27.5 hours. Noise also hides high frequencies first, because white noise has far more energy there than real sound ([San Roman et al., 2023](https://arxiv.org/abs/2308.02560)): 7% of the library's energy is above 5 kHz, against 77% for white noise.
+
+The closest comparison of formats is [da Costa and Moliner (2025)](https://arxiv.org/abs/2509.16603), with five unconditional diffusion models on 6-second clips. A model using a multi-resolution constant-Q transform inside the network was best on both datasets, and a model on latents was worst on varied music. Training took 80 hours on one A100 GPU for the spectrogram model and 120 for the best one. Complex spectrograms were chosen because they are the only format found to have been tested with unconditional flow matching ([Zhu et al.](https://arxiv.org/abs/2506.08457)). [Ku et al.](https://arxiv.org/abs/2409.16117) also found them better than mel spectrograms, and [UniverSR](https://arxiv.org/abs/2510.00771) found that they need no second network.
+
+Settings:
+
+- 44.1 kHz stereo, with a window of 1,022 samples and a step of 256. The window gives exactly 512 frequency rows, so nothing is dropped. In a test, windows of 512, 1,024 and 2,048 samples gave nearly the same error, and a step of half a window gave half as many values for 3 dB more error.
+- Four channels: real and imaginary parts, left and right.
+- The same peak level for every file. After that, all spectrograms are multiplied by one number so that their standard deviation is 1, the same as the noise. [WavTTS (Chen et al., 2026)](https://arxiv.org/abs/2606.03455) scales its audio the same way, and reports background noise and unstable artifacts without it.
+
+Without changes, the spectrogram's lowest and highest frequencies differ in level about 100 times, so an error of the same size has a much larger effect on high frequencies. The magnitude of each value $X$ is therefore compressed before training, and the phase is kept:
+
+$$
+|X| \to |X|^{0.3}
+$$
+
+The compression is reversed on the output. [Zhu et al.](https://arxiv.org/abs/2506.08457) and [UniverSR](https://arxiv.org/abs/2510.00771) use an exponent of 0.2, and [Ku et al.](https://arxiv.org/abs/2409.16117) use 0.5. In a test, the same amount of random error was added to the compressed spectrograms of 300 files. Between 16 and 22 kHz, the error was 18 dB louder than the sound without compression, and 5, 8 and 6 dB quieter than the sound with exponents 0.5, 0.3 and 0.2. An exponent of 0.3 had the best result in its worst frequency band. The test assumes that the network makes errors of the same size at every setting, which is not known, so 0.5 is also tried in the pilot.
+
+Transposed and subpixel convolutions can produce fixed tones, which training can reduce but which can return, mostly in silent parts ([Pons et al., 2020](https://arxiv.org/abs/2010.14356)). The upsampling layers therefore resize the input and then apply a convolution, as Pons et al. recommend. [Zhu et al.'s](https://arxiv.org/abs/2506.08457) network uses pixel shuffle, a subpixel convolution set up to avoid checkerboard patterns.
+
+## Training data
+
+- The library has 15,213 files, not counting full songs. Removing files over 25 s leaves 14,855. A 20 s limit would have removed all 80 full mixes.
+- Silence more than 60 dB below the file's peak is cropped from the start and end of each file. Over 0.5 s of it came before the sound in 453 files and after it in 1,468. Silence in the middle is kept.
+- 107 files contain one sound repeated evenly with silence between. These are cut to the first repeat.
+- Dry and wet versions of the same sound are both kept.
+- Every file has equal weight. Equal weight for each category would have given one found-audio file 195 times the weight of one drum file, which would make copying of the small categories more likely. Drums and breaks are 63% of the files.
+
+Each file is used whole. Files of similar length are grouped into batches and padded at the end, and the padding is left out of the error. This makes padding about 2% of the input, against 80% if every file were padded to 25 s. [Evans et al. (2024a)](https://arxiv.org/abs/2404.10301) also pad with silence.
+
+## Evaluation
+
+Five checks are used:
+
+1. **Ratings**: each sound is rated from 1 to 5 for how interesting it is, without the rater knowing which model made it. This is the main measure.
+2. **Similarity**: FAD between the outputs and held-out files. This is only a guide. FAD and FID compare only the mean and covariance of features ([DiffWave](https://arxiv.org/abs/2009.09761)), so they do not penalize copying. In one study on music, the rank correlation of FAD with human preference was 0.14 ([Huang et al., 2025](https://arxiv.org/abs/2503.16669)).
+3. **Variety**: the outputs should differ from each other about as much as the held-out files do.
+4. **Copying**: the outputs should be no closer to the training files than the held-out files are.
+5. **Network noise**: the average spectrum of the outputs should have no peaks that are missing from the library's.
+
+Variety and copying are considered together, because a model that copied its training data would also score well on variety. Of the files, 5% are held out to decide when to stop training and another 5% for the checks. Files are held out by whole sample packs, because 1,092 files appear to be near-duplicates of another file by name.
+
+## Pilot
+
+The pilot uses a network of about 13.7 million parameters and files up to 6 s long, trained on a rented RTX 4090 GPU, in three steps:
+
+1. Train on 15 files until the model reproduces them. This step checks the code for errors.
+2. Train on all files up to 6 s and run the five checks.
+3. Repeat with less compression, using an exponent of 0.5.
+
+There are two versions of the network. One takes the whole spectrogram. The other takes the spectrogram split into four frequency bands, stacked as channels. The split does not lose information. It has been used in models that separate vocals and instruments from music ([Hung et al., 2026](https://arxiv.org/abs/2604.01120); [Hung et al., 2025](https://arxiv.org/abs/2510.06785)), where four bands worked best for drums and bass. On images, [Hoogeboom et al. (2023)](https://arxiv.org/abs/2301.11093) found that reducing the image size early in the network was faster and gave a better FID in most settings. [RFWave (Liu et al., 2024)](https://arxiv.org/abs/2403.05010) uses flow matching on complex spectrograms split into bands, but to convert spectrograms to audio, not to generate. No use of it for unconditional generation was found. Errors may appear at the band edges, near 5.5, 11 and 16.5 kHz.
+
+Measured on the RTX 4090, the version with bands takes 0.0094 s of computing per second of audio, about three times faster than an M4 Pro Mac. The version without bands could not fit 25 s of audio per step in the GPU's 24 GB of memory, so it uses smaller batches.
+
+Three settings not covered by the design were taken from published code: noise levels in training are drawn mostly from the middle of the range, as in [Zhu et al.'s](https://arxiv.org/abs/2506.08457) code; the network is given the frequency of each row as extra input channels, as in [da Costa and Moliner's](https://arxiv.org/abs/2509.16603) code; and one attention layer is used at the smallest scale, where [Zhu et al.](https://arxiv.org/abs/2506.08457) use attention at the two smallest scales.
+
+During training, outputs generated from the same starting noise are checked by listening at regular intervals, to find problems early.
+
+## First test
+
+The first step of the pilot trained the four-band network on 15 samples from one sample pack for 20 minutes, or 4,084 training steps, on one RTX 4090. The goal of this step is for the model to reproduce its training files, which shows that the code works.
+
+Each row below is generated from the same starting noise at each step, with the length of the named file. The model is not told which file to produce, so a row can end on a different file of similar length. Under each clip is the closest training file and the error against it, where 0 dB is as far off as silence. An error of -10 dB or lower, shown in bold, counts as reproduced. Click a waveform to play it.
+
+<Clips steps={firstTest.steps} rows={firstTest.rows} />
+
+By the end, 8 of the 15 files had been reproduced at least once in 60 generated sounds. Files up to 0.86 s were reproduced, and files of 1 s or longer were not, by the time limit. The number of reproduced files was still rising when training stopped. No fixed tone appeared: the largest narrow peak in the outputs' average spectrum that the training files do not have was 3.3 dB.
+
+## Updates
+
+- **2026-12-20**: first version of the design, and results of the first step of the pilot.
+
+## References
+
+1. Bamberger et al. (2025). <a href="https://arxiv.org/abs/2510.05930" target="_blank" rel="noreferrer">Carré du champ flow matching: better quality-generalisation tradeoff in generative models</a>
+2. Bertrand et al. (2025). <a href="https://arxiv.org/abs/2506.03719" target="_blank" rel="noreferrer">On the Closed-Form of Flow Matching: Generalization Does Not Arise from Target Stochasticity</a>
+3. Bralios et al. (2023). <a href="https://arxiv.org/abs/2310.10604" target="_blank" rel="noreferrer">Generation or Replication: Auscultating Audio Latent Diffusion Models</a>
+4. Chen et al. (2026). <a href="https://arxiv.org/abs/2606.03455" target="_blank" rel="noreferrer">WavTTS: Towards High-Quality Zero-Shot TTS via Direct Raw Waveform Modeling</a>
+5. Choi et al. (2025). <a href="https://arxiv.org/abs/2510.00771" target="_blank" rel="noreferrer">UniverSR: Unified and Versatile Audio Super-Resolution via Vocoder-Free Flow Matching</a>
+6. da Costa and Moliner (2025). <a href="https://arxiv.org/abs/2509.16603" target="_blank" rel="noreferrer">An Octave-based Multi-Resolution CQT Architecture for Diffusion-based Audio Generation</a>
+7. Evans et al. (2024a). <a href="https://arxiv.org/abs/2404.10301" target="_blank" rel="noreferrer">Long-form music generation with latent diffusion</a>
+8. Evans et al. (2024b). <a href="https://arxiv.org/abs/2407.14358" target="_blank" rel="noreferrer">Stable Audio Open</a>
+9. Favero, Sclocchi and Wyart (2025). <a href="https://arxiv.org/abs/2505.16959" target="_blank" rel="noreferrer">Bigger Isn't Always Memorizing: Early Stopping Overparameterized Diffusion Models</a>
+10. Gu et al. (2023). <a href="https://arxiv.org/abs/2310.02664" target="_blank" rel="noreferrer">On Memorization in Diffusion Models</a>
+11. Hoogeboom, Heek and Salimans (2023). <a href="https://arxiv.org/abs/2301.11093" target="_blank" rel="noreferrer">Simple diffusion: End-to-end diffusion for high resolution images</a>
+12. Huang et al. (2025). <a href="https://arxiv.org/abs/2503.16669" target="_blank" rel="noreferrer">Aligning Text-to-Music Evaluation with Human Preferences</a>
+13. Hung et al. (2025). <a href="https://arxiv.org/abs/2510.06785" target="_blank" rel="noreferrer">Moises-Light: Resource-efficient Band-split U-Net For Music Source Separation</a>
+14. Hung et al. (2026). <a href="https://arxiv.org/abs/2604.01120" target="_blank" rel="noreferrer">Diff-VS: Efficient Audio-Aware Diffusion U-Net for Vocals Separation</a>
+15. Kong et al. (2020). <a href="https://arxiv.org/abs/2009.09761" target="_blank" rel="noreferrer">DiffWave: A Versatile Diffusion Model for Audio Synthesis</a>
+16. Ku et al. (2024). <a href="https://arxiv.org/abs/2409.16117" target="_blank" rel="noreferrer">Generative Speech Foundation Model Pretraining for High-Quality Speech Extraction and Restoration</a>
+17. Le et al. (2023). <a href="https://arxiv.org/abs/2306.15687" target="_blank" rel="noreferrer">Voicebox: Text-Guided Multilingual Universal Speech Generation at Scale</a>
+18. Lipman et al. (2022). <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noreferrer">Flow Matching for Generative Modeling</a>
+19. Liu, Dai and Wu (2024). <a href="https://arxiv.org/abs/2403.05010" target="_blank" rel="noreferrer">RFWave: Multi-band Rectified Flow for Audio Waveform Reconstruction</a>
+20. Liu, Gong and Liu (2022). <a href="https://arxiv.org/abs/2209.03003" target="_blank" rel="noreferrer">Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</a>
+21. Messina et al. (2025). <a href="https://arxiv.org/abs/2509.14934" target="_blank" rel="noreferrer">Mitigating data replication in text-to-audio generative diffusion models through anti-memorization guidance</a>
+22. Pons et al. (2020). <a href="https://arxiv.org/abs/2010.14356" target="_blank" rel="noreferrer">Upsampling artifacts in neural audio synthesis</a>
+23. Rouard and Hadjeres (2021). <a href="https://arxiv.org/abs/2106.07431" target="_blank" rel="noreferrer">CRASH: Raw Audio Score-based Generative Modeling for Controllable High-resolution Drum Sound Synthesis</a>
+24. San Roman et al. (2023). <a href="https://arxiv.org/abs/2308.02560" target="_blank" rel="noreferrer">From Discrete Tokens to High-Fidelity Audio Using Multi-Band Diffusion</a>
+25. Shah et al. (2025). <a href="https://arxiv.org/abs/2502.21278" target="_blank" rel="noreferrer">Does Generation Require Memorization? Creative Diffusion Models using Ambient Diffusion</a>
+26. Tal et al. (2024). <a href="https://arxiv.org/abs/2406.10970" target="_blank" rel="noreferrer">Joint Audio and Symbolic Conditioning for Temporally Controlled Text-to-Music Generation</a>
+27. Tal, Kreuk and Adi (2025). <a href="https://arxiv.org/abs/2506.08570" target="_blank" rel="noreferrer">Auto-Regressive vs Flow-Matching: a Comparative Study of Modeling Paradigms for Text-to-Music Generation</a>
+28. Tian et al. (2026). <a href="https://arxiv.org/abs/2606.12555" target="_blank" rel="noreferrer">AudioX-Turbo: A Unified Framework for Efficient Anything-to-Audio Generation</a>
+29. Yao et al. (2025). <a href="https://arxiv.org/abs/2512.23278" target="_blank" rel="noreferrer">Flow2GAN: Hybrid Flow Matching and GAN with Multi-Resolution Network for Few-step High-Fidelity Audio Generation</a>
+30. Zhou et al. (2026). <a href="https://arxiv.org/abs/2605.18749" target="_blank" rel="noreferrer">WavFlow: Audio Generation in Waveform Space</a>
+31. Zhu, Wen and Duan (2025). <a href="https://arxiv.org/abs/2506.08457" target="_blank" rel="noreferrer">Audio Generation Through Score-Based Generative Modeling: Design Principles and Implementation</a>
+32. Zhu et al. (2023). <a href="https://arxiv.org/abs/2311.08667" target="_blank" rel="noreferrer">EDMSound: Spectrogram Based Diffusion Models for Efficient and High-Quality Audio Synthesis</a>
+33. Review of 139 papers. <a href="https://vbn.aau.dk/ws/files/818061358/Neural_Audio_Synthesis_for_Sound_Effects_A_Scope_Review.pdf" target="_blank" rel="noreferrer">Neural Audio Synthesis for Sound Effects: A Scope Review</a>
