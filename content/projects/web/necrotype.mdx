@@ -25,7 +25,7 @@ Four stages, each a pure function:
 3. **Whole-logo transform**: global skew, vertical stretch, perspective tilt, sinusoidal wave, sinusoidal twist.
 4. **Multi-pass directional extrusion**: sample roots on each contour, grow tendrils outward with curl + recursive branching. A spatial hash mediates overlap rejection so tendrils respect each other and letter boundaries; symmetry mirrors the just-grown tendril across the logo's vertical center.
 
-The renderer bins segments by stroke width and chains adjacent segments into single sub-paths so round line caps appear only at real tendril endpoints. SVG export collapses everything into a single `<path>` with `fill-rule: nonzero`, dropping cleanly into Illustrator / Inkscape as one editable shape.
+The renderer bins segments by stroke width and chains adjacent segments into single sub-paths so round line caps appear only at real tendril endpoints. SVG export collapses everything into a single `<path>` with `fill-rule: nonzero`, so it opens in Illustrator / Inkscape as one editable shape.
 
 ## Stack
 
@@ -37,7 +37,7 @@ The renderer bins segments by stroke width and chains adjacent segments into sin
 ## Notes
 
 - **"I'm feeling heavy"** randomizes within ranges biased toward dense output (high curl + symmetry + taper, mid stroke, low overlap, low branch).
-- **Time-budget anti-freeze**: at extreme parameter combos (high branch + low overlap + long tendrils) the pipeline can blow up in cost. A 700 ms full-render budget caps it; on overrun the pipeline bails with a partial result and the status bar flags it.
+- **Time-budget anti-freeze**: at extreme parameter combos (high branch + low overlap + long tendrils) the pipeline's cost can grow very large. A 700 ms full-render budget caps it; on overrun the pipeline stops with a partial result and the status bar flags it.
 - **Variable fonts work**: `Cinzel[wght].ttf`, `Oswald[wght].ttf`, `Merriweather[opsz,wdth,wght].ttf`, `PlayfairDisplay[wght].ttf` load with URL-encoded brackets.
 
 ## Repository

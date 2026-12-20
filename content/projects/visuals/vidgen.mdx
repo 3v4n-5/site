@@ -7,7 +7,7 @@ import RefPreview from '../../../src/components/RefPreview'
 import RefContent from './imgen.ref.mdx'
 import PromptsContent from './vidgen.prompts.mdx'
 
-The video half of [Imgen](/projects/visuals/imgen): kept stills animated by Wan 2.2 image-to-video on a throwaway RunPod pod, driven from the same local CLI.
+The video part of [Imgen](/projects/visuals/imgen). Kept stills are animated by Wan 2.2 image-to-video on a temporary RunPod pod, driven from the same local CLI.
 
 Generation runs in stages: hand-jotted notes → <RefPreview><RefContent /></RefPreview> → stills → <RefPreview label="prompts.md"><PromptsContent /></RefPreview> → video. The still supplies the scene; the motion prompt says only what moves.
 
@@ -24,7 +24,7 @@ Generation runs in stages: hand-jotted notes → <RefPreview><RefContent /></Ref
 Motion scores are from one violent test prompt.
 
 - **`l4`**: Lightning LoRAs at 1.0, 4 steps, CFG 1. Stable colour, motion 4.0. Current default.
-- **`lightning`**: Lightning at 0.4, 8 steps. Stable colour, motion 2.2. Too tame.
+- **`lightning`**: Lightning at 0.4, 8 steps. Stable colour, motion 2.2, which is too little.
 - **`hybrid`, `hot`**: motion 4–6, but colour drifts to flat green within one segment.
 - **No Lightning**: 30 steps, CFG 6. ~30 min per segment on a 4090.
 
@@ -40,11 +40,11 @@ Motion scores are from one violent test prompt.
 ## Review
 
 From 314 favourited clips:
-- Moving-but-not-violent clips beat intense ones.
+- Clips with motion that is not violent worked better than intense ones.
 - Intense prompts that name a creature arriving add one when the still has none.
 - Prompts with fluid, spray or debris produce water bursting from nowhere.
 - Hard cuts jump back to the opening frame at every cut. With `l4` and the colour anchor, intense clips chain instead.
-- Low prompt variety: 6 intense prompts across ~150 clips spread the same faults everywhere. Now one prompt per output.
+- Prompt variety was low: 6 intense prompts across ~150 clips repeated the same faults throughout. Each output now has its own prompt.
 
 ## Selected
 

@@ -7,7 +7,7 @@ import RefPreview from '../../../src/components/RefPreview'
 import RefContent from './imgen.ref.mdx'
 import PromptsContent from './imgen.prompts.mdx'
 
-Headless AI image generation driven from a local CLI against a RunPod 4090. Aesthetic anchored on Cunningham, Giger, Autechre video work, and shitty-camera capture media.
+Imgen generates AI images on a RunPod 4090, driven headless from a local CLI. Its look is based on Cunningham, Giger, Autechre's video work, and footage from cheap old cameras.
 
 Generation runs in stages: hand-jotted notes → <RefPreview><RefContent /></RefPreview> → <RefPreview label="prompts.md"><PromptsContent /></RefPreview> → images. Only the first stage is hand-written; everything below it is LLM output the previous stage seeded.
 
@@ -15,7 +15,7 @@ Generation runs in stages: hand-jotted notes → <RefPreview><RefContent /></Ref
 
 **1. Notes → `ref.md`.** A short hand-written list of cultural anchors and keywords (Cunningham, Giger, Autechre *Second Bad Vibel*, bad camera, messy server rooms, biotech, breakcore pacing) gets expanded by an LLM into `ref.md`: a structured spec covering direct references, motifs, materials, capture-medium rules, color and light constraints, negative-prompt cues.
 
-**2. `ref.md` → `prompts.md`.** An LLM expands the spec into a numbered batch of prompts. Rules baked in:
+**2. `ref.md` → `prompts.md`.** An LLM expands the spec into a numbered batch of prompts. It follows these rules:
 - No explicit color words; LoRAs and negatives govern palette
 - Value / contrast / intensity language only (dim, hard, harsh, blown highlights, crushed shadows)
 - `Photograph of` prefix, medium-wide framing, surveillance / found-footage framing
@@ -29,7 +29,7 @@ Generation runs in stages: hand-jotted notes → <RefPreview><RefContent /></Ref
 
 - ComfyUI on a RunPod 4090, driven headless from a local CLI via HTTPS proxy; no SSH tunnel for generation
 - Model weights live on a 50GB Network Volume that survives pod stop and terminate, so neither costs GPU time and `imgen-pod recreate` rebuilds the pod against the same volume non-destructively
-- Pod auto-starts on `imgen N`, runs, auto-stops; on-pod watchdog also self-stops on idle so a local crash doesn't burn GPU
+- Pod auto-starts on `imgen N`, runs, auto-stops; on-pod watchdog also self-stops on idle so a local crash does not waste GPU time
 - SDXL base 1.0 + refiner 1.0, 1024×1024, 25 steps, `dpmpp_2m` / karras, CFG 8
 - Long aesthetic-negative prompt (anti-glossy, anti-warm-tone, anti-portrait, anti-magenta, anti-render)
 
