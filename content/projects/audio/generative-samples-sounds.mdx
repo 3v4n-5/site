@@ -1,0 +1,29 @@
+---
+title: "Generative Samples: Sounds"
+updated: 2026-12-28
+---
+
+import Clips from '../../../src/components/Clips'
+import firstTest from '../../../src/data/generativeSamples.json'
+import fullTraining from '../../../src/data/generativeSamplesFull.json'
+import cleanup from '../../../src/data/generativeSamplesCleanup.json'
+
+Click a waveform to play it. The [Generative Samples](/projects/audio/generative-samples) post explains how the sounds were made.
+
+## First test
+
+Sounds generated while the model learned to reproduce 15 training files.
+
+<Clips steps={firstTest.steps} rows={firstTest.rows} />
+
+## Full training
+
+The same 12 sounds after 1, 20, 100 and 312 passes over the training files.
+
+<Clips steps={fullTraining.steps} rows={fullTraining.rows} unit="pass" first="Sound" over="Generated sound, by training pass" />
+
+## Clean-up
+
+12 sounds from pass 312, picked at random, before and after the clean-up.
+
+<Clips steps={cleanup.steps} rows={cleanup.rows} unit="" first="Sound" over="Pass 312" />
