@@ -1,10 +1,12 @@
 ---
 title: Generative Samples
-updated: 2026-12-20
+updated: 2026-12-28
 ---
 
 import Clips from '../../../src/components/Clips'
 import firstTest from '../../../src/data/generativeSamples.json'
+import fullTraining from '../../../src/data/generativeSamplesFull.json'
+import cleanup from '../../../src/data/generativeSamplesCleanup.json'
 
 This project trains a generative audio model from scratch on a personal sample library, for experimental sound design. The model takes no prompt or labels. It generates a random sound, and the only setting is the length.
 
@@ -165,14 +167,85 @@ During training, outputs generated from the same starting noise are checked by l
 
 The first step of the pilot trained the four-band network on 15 samples from one sample pack for 20 minutes, or 4,084 training steps, on one RTX 4090. The goal of this step is for the model to reproduce its training files, which shows that the code works.
 
-Each row below is generated from the same starting noise at each step, with the length of the named file. The model is not told which file to produce, so a row can end on a different file of similar length. Under each clip is the closest training file and the error against it, where 0 dB is as far off as silence. An error of -10 dB or lower, shown in bold, counts as reproduced. Click a waveform to play it.
+Each row below starts with one training file. The other sounds in the row were generated at that file's length, from the same starting noise at each training step. The model is not told which file to produce. Under each generated sound is the training file it is closest to and the error against that file, where 0 dB is as far off as silence. An error of -10 dB or lower counts as reproduced. Click a waveform to play it.
 
 <Clips steps={firstTest.steps} rows={firstTest.rows} />
 
-By the end, 8 of the 15 files had been reproduced at least once in 60 generated sounds. Files up to 0.86 s were reproduced, and files of 1 s or longer were not, by the time limit. The number of reproduced files was still rising when training stopped. No fixed tone appeared: the largest narrow peak in the outputs' average spectrum that the training files do not have was 3.3 dB.
+By the end, 8 of the 15 files had been reproduced at least once in 60 generated sounds. Files up to 0.86 s were reproduced, and files of 1 s or longer were not, by the time limit. The number of reproduced files was still rising when training stopped. Some outputs reproduced a different training file from the one in their row. No fixed tone appeared: the largest narrow peak in the outputs' average spectrum that the training files do not have was 3.3 dB.
+
+The cause was the way noise levels were drawn in training. The model was continued for 1,000 steps in two ways. With noise levels drawn mostly from the middle of the range, as before, 9 of the 15 files were reproduced, and 27 of 60 sounds were closest to the file in their row. With all noise levels drawn equally often, all 15 files were reproduced, and all 60 sounds were closest to the file in their row. The step was counted as passed.
+
+## Full training
+
+The second step trained the four-band network on the 9,885 training files of up to 6 s, which is 6.45 hours of audio. The version without bands was dropped, because the four-band version passed the first step and trains faster.
+
+The two ways of drawing noise levels were compared first, in two-hour runs on the same data. The result differed from the first test. With levels drawn mostly from the middle of the range, the outputs were closer to the training files as a group and more varied. With levels drawn equally often, more of the single sounds resembled real ones. Neither run copied. The middle of the range was used for the full training. There was one run of each, so part of the difference may be chance.
+
+Training ran for 312 passes over the data, or 309,263 steps, in 21 hours on one RTX 4090. It stopped at a time limit. The error on held-out files was still decreasing, but slowly.
+
+The table has 12 of the 24 sounds that were generated at regular intervals during training: every second one, in order of length. They were not selected by quality. Each row starts from the same noise at every pass, so it shows how one sound changes with training. Click a waveform to play it.
+
+<Clips steps={fullTraining.steps} rows={fullTraining.rows} unit="pass" first="Sound" over="Generated sound, by training pass" />
+
+For the checks, 646 sounds were generated from the models at passes 100 and 312. The last column is a second set of real training files, measured in the same way.
+
+<div className="overflow-x-auto">
+<table className="centered">
+<thead><tr><th>Measure</th><th>Pass 100</th><th>Pass 312</th><th>Real files</th></tr></thead>
+<tbody>
+<tr><td>Single sounds that resemble training files</td><td>64%</td><td>66%</td><td>75%</td></tr>
+<tr><td>Share of training files covered</td><td>56%</td><td>59%</td><td>69%</td></tr>
+<tr><td>Mean difference between sounds</td><td>18.9 dB</td><td>19.0 dB</td><td>21.3 dB</td></tr>
+<tr><td>Distance from the training files as a group</td><td>0.245</td><td>0.252</td><td>0.062</td></tr>
+</tbody>
+</table>
+</div>
+
+The differences between passes 100 and 312 in this table are small enough to be chance.
+
+- **Copying**: no copies were found at pass 312. Each output was compared with its 20 nearest training files at every time shift. The highest correlation was 0.83, where an exact copy scores 1. The comparison used whole sounds, so a copied part inside a longer sound could have been missed. The outputs did move closer to the training files between passes 100 and 312.
+- **Variety**: the outputs are less varied than the real files, and longer training did not change this.
+- **Network noise**: the largest narrow peak that the training files do not have was 3.1 dB. The second set of real files scored 4.4 dB.
+
+The ratings and FAD have not been done yet.
+
+## Clean-up
+
+On listening, the sounds at pass 312 are good but slightly washed out. The 646 sounds were measured against real training files of the same lengths. They have less noise and texture than the real files, not more. The median share of energy above 5 kHz is about 4 dB lower, and 4% of the sounds are clearly wide in stereo, against 20% or more of the real files.
+
+A processing step was therefore added after the model. It makes the sounds clearer by bringing out what is already in them, and it keeps the noise:
+
+1. The bass below about 150 Hz is separated and left as generated.
+2. Above that, the quiet parts of each frequency band are raised, so that noise and detail between the peaks are easier to hear. Light saturation adds harmonics.
+3. Attacks are made stronger, frequencies above about 4 kHz are raised, and the stereo image is widened.
+4. The two parts are added back together at the loudness of the original.
+
+The step is the same for every sound. It is not trained and does not use the library, so it cannot copy from it.
+
+The table has 12 sounds from pass 312, picked at random, before and after the clean-up. Both versions are at the same loudness.
+
+<Clips steps={cleanup.steps} rows={cleanup.rows} unit="" first="Sound" over="Pass 312" />
+
+After the clean-up, the median share of energy above 5 kHz is -13.3 dB, against -18.1 dB before and -13.8 to -14.7 dB in the real files. On short sounds with strong bass, the bass changes by -0.4 dB. The sounds go from less noisy than the real files to slightly more noisy. The share of clearly wide sounds rises from 4% to 8%, which is still below the real files.
+
+## Next steps: an app
+
+The next step is an app that runs the whole process on any set of samples:
+
+1. **Import**: choose a folder of samples. The app prepares them as described above.
+2. **Train**: a model is trained from scratch on those samples only.
+3. **Generate**: a button makes a random sound, with the length as the only setting.
+4. **Keep or reject**: each sound is kept or rejected after listening. Kept sounds are saved to an output folder that can be set.
+
+The main open questions are:
+
+- **Where training runs**: the full training here took 21 hours on a rented RTX 4090. By the checks above, most of the improvement had come by pass 100, after about 7 hours. An M4 Pro Mac was about three times slower in the speed test.
+- **How many samples are needed**: this model was trained on 9,885 files. Smaller sets have not been tested, and the results on images above suggest that copying becomes more likely as the set gets smaller.
+- **Checking for copies**: the app would need to run the copying check on its own, because each set of samples is different.
 
 ## Updates
 
+- **2026-12-28**: results of the full training, the clean-up step, and the plan for an app.
 - **2026-12-20**: first version of the design, and results of the first step of the pilot.
 
 ## References

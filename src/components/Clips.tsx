@@ -2,18 +2,28 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { registerPlayer } from '../lib/media'
 
 type Clip = { src: string; peaks: number[] }
-type Cell = Clip & { near: string; err: number }
-type Row = { name: string; sec: number; original: Clip; cells: Cell[] }
-type Props = { steps: number[]; rows: Row[]; pass?: number }
+type Cell = Clip & { near?: string; err?: number }
+type Row = { name: string; sec: number; original?: Clip; cells: Cell[] }
+type Props = { steps: (number | string)[]; rows: Row[]; pass?: number; unit?: string; first?: string; over?: string }
 
 const RED = '#E60012'
 const W = 96
 const H = 36
 
-// Table of short clips: each clip is a waveform that plays when clicked, with
-// the last clip clicked drawn in red and its playhead shown while it plays.
+// Table of short clips: one row per training file, its waveform first, then the
+// sound generated at its length at each training step, with the closest
+// training file, the error and "reproduced" written under it. Rows without a
+// training file show the name and length only. Every waveform
+// plays when clicked; the last one clicked is drawn in red with its playhead.
 // One clip at a time, and it joins the site-wide one-player rule.
-export default function Clips({ steps, rows, pass = -10 }: Props) {
+export default function Clips({
+  steps,
+  rows,
+  pass = -10,
+  unit = 'step',
+  first = 'Training file',
+  over = 'Generated at its length, by training step',
+}: Props) {
   const audio = useRef<HTMLAudioElement | null>(null)
   const reg = useRef<ReturnType<typeof registerPlayer> | null>(null)
   const [playing, setPlaying] = useState<string | null>(null)
@@ -71,11 +81,10 @@ export default function Clips({ steps, rows, pass = -10 }: Props) {
     void a.play().catch(() => setPlaying(null))
   }
 
-  const wave = (clip: Clip, label: string, strong: boolean) => (
+  const wave = (clip: Clip, label: string) => (
     <Wave
       peaks={clip.peaks}
       label={label}
-      strong={strong}
       selected={selected === clip.src}
       progress={playing === clip.src ? progress : -1}
       onClick={() => toggle(clip.src)}
@@ -87,43 +96,41 @@ export default function Clips({ steps, rows, pass = -10 }: Props) {
 
   return (
     <div className="my-8 overflow-x-auto">
-      <table style={{ width: 'auto', fontSize: '0.8rem' }}>
+      <table className="centered" style={{ width: 'auto', fontSize: '0.8rem' }}>
         <thead>
           <tr>
-            <th rowSpan={2} className={head} style={{ verticalAlign: 'bottom' }}>Length of</th>
-            <th colSpan={steps.length} className={head} style={{ textAlign: 'center' }}>Generated, at training step</th>
-            <th rowSpan={2} className={head} style={{ verticalAlign: 'bottom' }}>Training file</th>
+            <th rowSpan={2} className={head}>{first}</th>
+            <th colSpan={steps.length} className={head}>{over}</th>
           </tr>
           <tr>
             {steps.map((s) => (
-              <th key={s} className={sub}>{s.toLocaleString('en')}</th>
+              <th key={s} className={sub}>{typeof s === 'number' ? s.toLocaleString('en') : s}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.name}>
-              <td style={{ verticalAlign: 'middle' }}>
-                <div className="text-white">{r.name}</div>
-                <div className="text-white/50">{r.sec} s</div>
-              </td>
-              {r.cells.map((c, i) => {
-                const ok = c.err <= pass
-                return (
-                  <td key={i}>
-                    {wave(c, `${r.name}, step ${steps[i]}`, ok)}
-                    <div className={ok ? 'mt-1 font-semibold text-white' : 'mt-1 text-white/45'}>
-                      <div>{c.near}</div>
-                      <div>{c.err} dB</div>
-                    </div>
-                  </td>
-                )
-              })}
               <td>
-                {wave(r.original, `${r.name}, training file`, true)}
-                <div className="mt-1 text-white/45">{r.name}</div>
-                <div className="text-white/45">&nbsp;</div>
+                {r.original && wave(r.original, `${r.name}, training file`)}
+                <div className="mt-1 whitespace-nowrap text-[0.7rem] leading-snug">
+                  <div className="text-white">{r.name}</div>
+                  <div className="text-white/60">{r.sec} s</div>
+                  {r.original && <div>{'\u00a0'}</div>}
+                </div>
               </td>
+              {r.cells.map((c, i) => (
+                <td key={i}>
+                  {wave(c, `${r.name}${r.original ? ' length' : ''}, ${unit ? unit + ' ' : ''}${steps[i]}`)}
+                  {c.err !== undefined && (
+                    <div className="mt-1 whitespace-nowrap text-[0.7rem] leading-snug">
+                      <div className="text-white/60">closest {c.near}</div>
+                      <div className="text-white/60">error {c.err} dB</div>
+                      <div className="text-white">{c.err <= pass ? 'reproduced' : '\u00a0'}</div>
+                    </div>
+                  )}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -135,13 +142,12 @@ export default function Clips({ steps, rows, pass = -10 }: Props) {
 type WaveProps = {
   peaks: number[]
   label: string
-  strong: boolean
   selected: boolean
   progress: number // -1 when not playing
   onClick: () => void
 }
 
-function Wave({ peaks, label, strong, selected, progress, onClick }: WaveProps) {
+function Wave({ peaks, label, selected, progress, onClick }: WaveProps) {
   const id = 'wave' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const n = peaks.length
   const step = W / n
@@ -157,17 +163,14 @@ function Wave({ peaks, label, strong, selected, progress, onClick }: WaveProps) 
       onClick={onClick}
       aria-label={`${on ? 'Stop' : 'Play'} ${label}`}
       aria-pressed={on}
-      className="group block cursor-pointer border border-white/20 bg-white/[0.03] p-1 transition-colors hover:border-white/60 focus-visible:border-white focus-visible:outline-none"
+      className="group mx-auto block cursor-pointer border border-white/20 bg-white/[0.03] p-1 transition-colors hover:border-white/60 focus-visible:border-white focus-visible:outline-none"
       style={selected ? { borderColor: RED } : undefined}
     >
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="block">
         {selected ? (
           <g fill={RED} opacity={on ? 0.4 : 1}>{bars}</g>
         ) : (
-          <g
-            fill="#fff"
-            className={strong ? 'opacity-80 group-hover:opacity-100' : 'opacity-35 group-hover:opacity-70'}
-          >
+          <g fill="#fff" className="opacity-80 group-hover:opacity-100">
             {bars}
           </g>
         )}
