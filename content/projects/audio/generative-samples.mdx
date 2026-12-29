@@ -7,6 +7,16 @@ import Clips from '../../../src/components/Clips'
 import firstTest from '../../../src/data/generativeSamples.json'
 import fullTraining from '../../../src/data/generativeSamplesFull.json'
 import cleanup from '../../../src/data/generativeSamplesCleanup.json'
+import RandomClip from '../../../src/components/RandomClip'
+import randomSounds from '../../../src/data/generativeSamplesRandom.json'
+
+---
+
+The final result: 634 sounds from a generative audio model, trained from scratch on a personal sample library. The button plays one at random.
+
+<RandomClip sounds={randomSounds} dir="/audio/generative-samples/random" />
+
+---
 
 All the sounds in this post are also on [one page](/projects/audio/generative-samples-sounds), without the explanations.
 

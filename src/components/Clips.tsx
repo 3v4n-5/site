@@ -147,7 +147,7 @@ type WaveProps = {
   onClick: () => void
 }
 
-function Wave({ peaks, label, selected, progress, onClick }: WaveProps) {
+export function Wave({ peaks, label, selected, progress, onClick }: WaveProps) {
   const id = 'wave' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const n = peaks.length
   const step = W / n
